@@ -1,0 +1,51 @@
+/* Phone changes on top of the shared style.css. */
+:root { --controls: 0px; --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); }
+html { -webkit-text-size-adjust: 100%; } html, body { overscroll-behavior: none; }
+body { font-size: 16px; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.small { font-size: 13px; } button { cursor: pointer; }
+#app { height: 100dvh; } main { padding: 4px 14px 24px; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } main > * { flex: none; min-width: 0; }
+header { height: auto; min-height: 56px; padding: calc(var(--top) + 8px) 14px 8px; gap: 8px; } header h1 { font-size: 30px; } main h3 { font-size: 14px; margin: 8px 4px -4px; }
+.bottom { display: flex; flex: none; padding: 6px 6px calc(var(--bottom) + 6px); background: rgb(14 13 14 / .85); border-top: 1px solid var(--faint); }
+.bottom button { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 5px 0; font-size: 11px; color: var(--soft); border-radius: 10px; } .bottom .icon { font-size: 19px; } .bottom [aria-current] { color: var(--accent); }
+
+/* Comfortable to tap, and 16px text so iPhones don't zoom in on fields. */
+.pill, .main { font-size: 15px; padding: 7px 14px; } .wide { display: block; width: 100%; text-align: center; padding: 11px; }
+.dot { width: 36px; height: 36px; font-size: 15px; } .check { width: 25px; height: 25px; position: relative; font-size: 14px; } .check::after, .plain::after { content: ''; position: absolute; inset: -9px; } .plain { position: relative; padding: 4px; }
+input:not([type=checkbox], [type=range], [type=color]), select, textarea { font-size: 16px; padding: 10px 12px; } input.bare, textarea.bare { padding: 0; }
+input[type=date], input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; min-height: 42px; } input[type=range] { min-height: 30px; }
+input:focus-visible, textarea:focus-visible { outline-offset: -1px; } .bare:focus-visible { outline: none; }
+
+/* Today: cards in one column, with the two small ones side by side. */
+.board { height: auto !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.slot { position: relative; left: auto !important; top: auto !important; width: auto !important; height: auto !important; grid-column: 1 / -1; transition: none; } .slot[data-key=water], .slot[data-key=reading] { grid-column: auto; }
+.board { grid-auto-flow: dense; } .slot section { min-height: 100%; } .slot[data-key=date] section { min-height: 190px; } .slot[data-key=water] section { min-height: 180px; } .slot[data-key=pictures] section { height: 230px; }
+.card .scroll { overflow: visible; flex: none; } .card textarea { min-height: 104px; } .nights { height: 100px; } .glass { height: 110px; width: 38px; } .hero .big { font-size: 60px; } .hero > div:first-child { margin-bottom: 14px; } .item { padding: 7px 0; } .item .when { width: 66px; font-size: 13px; } .scale button { height: 52px; } .photo .row { opacity: 1; }
+.slot[data-key=reading] .card .bar { margin-top: 0; } .slot[data-key=habits] .pill { white-space: normal; }
+.cover { pointer-events: none; touch-action: auto; border-radius: 16px; } .cover button { pointer-events: auto; } .slot:has(.cover) { max-height: 130px; overflow: hidden; border-radius: 16px; } .slot:has(.cover) section { min-height: 0 !important; height: 130px; } main.on-today > .stack > .row:first-child { flex-wrap: wrap; } main.on-today > .stack .grow { flex-basis: 100%; }
+main.on-today > .stack .grow { font-size: 0; } main.on-today > .stack .grow::after { font-size: 15px; content: 'Use the arrows to move cards. Removing one keeps what you’ve logged.'; }
+
+/* Week */
+.daystrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; } .daystrip button { display: grid; justify-items: center; gap: 3px; padding: 8px 0 4px; border-radius: 12px; } .daystrip .number { font-size: 22px; } .daystrip i { all: unset; letter-spacing: 1px; font-size: 11px; line-height: 1; height: 11px; color: var(--accent); } .daystrip .now .number { color: var(--accent); } .daystrip .on { background: #fff; color: #000; }
+.daystrip .on.now .number { color: #000; } .agenda { padding: 14px; } .agenda h2, .split h2 { font-size: 19px; } .fields { display: grid; } .choice { padding: 13px 14px; width: 100%; gap: 12px; } .choices .choice + .choice { border-top: 1px solid var(--faint); } .choice .icon.accent { font-size: 18px; }
+
+/* Goals and notes */
+.split { display: flex; flex-direction: column; } .split > * { flex: none; } .split > .panel:first-child h1 { font-size: 0 !important; } .split .scroll { flex: none; overflow: visible; }
+.on-goals .split > .panel:first-child { background: none; border: 0; padding: 0; } .on-goals .split > .panel:first-child .scroll { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; } .on-goals .pick { flex: 0 0 200px; background: rgb(0 0 0 / .5); padding: 12px; }
+.step { padding: 12px 0; } .step .move { display: none; } .on-goals .split > .panel:last-child > .row:last-child { flex-wrap: wrap; } .on-goals .split > .panel:last-child > .row:last-child > .grow { flex-basis: 100%; }
+.on-notes .split { flex: 1; } .on-notes:not(.reading) .split > :last-child, .on-notes.reading .split > :first-child { display: none; } .on-notes .split > .panel { flex: 1; } .on-notes .pick { padding: 12px 10px; } .write { font-size: 17px !important; min-height: 50vh; }
+
+/* Classes and year */
+.on-classes > .panel { padding: 14px !important; } .on-classes h1 { font-size: 0 !important; } .classrow { flex-wrap: wrap; gap: 4px 12px; padding: 12px 2px; } .classrow > .grow { flex-basis: calc(100% - 40px); } .classrow > span:last-child { text-align: left !important; padding-left: 21px; font-size: 14px; }
+main .year { height: auto !important; display: flex; flex-direction: column; } .on-year .title { flex-wrap: wrap; } .on-year > div > .card > .title { width: calc(100vw - 72px); } .on-year .title h2 { flex: 1; white-space: nowrap; } .year .card > .row { flex-direction: column; } .areas { width: 100%; } .areas input { width: 100%; } .year .card svg[width] { max-width: 100%; } .card:has(.yeargrid) { overflow-x: auto; } .yeargrid { width: 900px; } .card > .title { position: sticky; left: 0; }
+.year .title .end { white-space: normal; text-align: right; }
+
+/* Editors slide up from the bottom. */
+dialog { width: 100%; max-width: 560px; min-width: 0; margin: auto auto 0; border-radius: 20px 20px 0 0; border-bottom: 0; max-height: calc(100dvh - var(--top) - 20px); padding-bottom: var(--bottom); overflow: hidden; } .sheet { max-height: calc(100dvh - var(--top) - var(--bottom) - 24px); } .form { grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); } .form label > *, .form .field > * { min-width: 0; } .form .check, .form .dot, .form input[type=checkbox] { flex: none; }
+dialog[open] { animation: rise .2s ease-out; } @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+.form label > input:not([type=checkbox], [type=color]), .form label > select { width: 62%; } .form label:has(input[type=range]) input { width: 55%; } .buttons .pill, .buttons .main { padding: 10px 18px; text-align: center; } .field:has(.days) { flex-direction: column; align-items: stretch; } .days button { flex: 1; text-align: center; padding: 10px 0; font-size: 13px; }
+.themes { flex-wrap: wrap; gap: 14px 4px; justify-content: flex-start; } .themes button { width: 23%; }
+.toast { left: 14px; right: 14px; bottom: calc(var(--bottom) + 74px); max-width: none; justify-content: space-between; } dialog .toast { width: auto; }
+.menu { left: 14px; right: 14px; bottom: calc(var(--bottom) + 14px); padding: 6px; border-radius: 16px; animation: rise .15s; } .menu button { padding: 14px; text-align: center; font-size: 17px; } .menu button + button { border-top: 1px solid var(--faint); } .shade { background: rgb(0 0 0 / .5); }
+.banner { position: fixed; top: calc(var(--top) + 8px); left: 14px; right: 14px; padding: 12px 16px; border-radius: 14px; background: #fff; color: #000; box-shadow: 0 6px 20px #000; }
+@media (min-width: 700px) { main, header { padding-left: calc(50vw - 320px); padding-right: calc(50vw - 320px); } }
+@media (max-width: 360px) { header { gap: 5px; } header .row { gap: 5px; } .slot[data-key=reading] .row { gap: 5px; } .slot[data-key=reading] .dot { width: 32px; height: 32px; } .slot[data-key=reading] .pill { padding: 6px 9px; font-size: 13px; } header .pill { padding: 7px 9px; font-size: 14px; } .main.back { padding: 7px 9px; font-size: 13px; white-space: nowrap; } .hero .big { font-size: 48px; } }
