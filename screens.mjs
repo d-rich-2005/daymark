@@ -365,7 +365,7 @@ export function settings(app, tab = 'General') {
       <h3>Daily targets</h3>${stepper(`Water: ${life.waterGoal} glasses`, life.waterGoal, 1, 20, 1, aim('waterGoal'))}${stepper(`Movement: ${life.moveGoal} min`, life.moveGoal, 5, 240, 5, aim('moveGoal'))}${stepper(`Reading: ${life.pagesGoal} pages`, life.pagesGoal, 5, 200, 5, aim('pagesGoal'))}
       <h3>Daily use</h3>${toggle('Remind me before each block and class', x.remindersOn, set('remindersOn'))}${x.remindersOn && stepper(`Remind me ${x.reminderLeadMinutes} min before`, x.reminderLeadMinutes, 0, 60, 5, set('reminderLeadMinutes'))}
       ${window.host.reminderNote && h`<p class="small soft">${window.host.reminderNote}</p>`}
-      ${window.host.openFolder && h`${toggle('Open Daymark when I sign in', login, v => { login = window.host.setOpensAtLogin(v) })}<div class="field">Your planner is saved on this computer<button class="pill" ${on('click', () => window.host.openFolder())}>Open folder</button></div>`}`}</div>
+      ${app.sync && h`<h3>Sync</h3><div class="field">${app.sync.status()}<button class="pill" ${on('click', app.sync.open)}>Sync…</button></div>`}${window.host.openFolder && h`${toggle('Open Daymark when I sign in', login, v => { login = window.host.setOpensAtLogin(v) })}<div class="field">Your planner is saved on this computer<button class="pill" ${on('click', () => window.host.openFolder())}>Open folder</button></div>`}`}</div>
       <div class="buttons"><span class="grow"></span><button class="main" ${on('click', app.close)}>Done</button></div></div>`
   }
   app.dialog(view)

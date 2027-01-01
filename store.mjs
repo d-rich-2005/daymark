@@ -6,7 +6,7 @@ export function createStore(host, clock = () => new Date()) {
     data: c.newData(), now: clock(), screen: 'Today', day: clock(), pastDay: null, editingCards: false,
     focus: null, toast: null, message: null, thoughts: '', selectedGoal: null, selectedNote: null,
     changed: () => {}, canSave: true,
-    saved: () => {}, intact: false, // For sync: runs after each save, and whether an existing planner was read.
+    saved: () => {}, intact: false, unsaved: false, // For sync: runs after each save, whether an existing planner was read, and whether the last save failed.
   }
   const discarded = new Set() // Pictures to delete on quitting, unless Undo brought them back.
   let typing = null, toastTimer = null, lastTick = clock()
@@ -26,6 +26,7 @@ export function createStore(host, clock = () => new Date()) {
     clearTimeout(typing); typing = null
     if (!s.canSave) return
     const error = host.save(JSON.stringify(s.data, null, 2))
+    s.unsaved = !!error
     if (error) s.message = `Couldn't save: ${error}`
     else s.saved()
   }

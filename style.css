@@ -92,3 +92,5 @@ dialog { border: 1px solid rgb(255 255 255 / .14); border-radius: 16px; backgrou
 .toast { position: fixed; bottom: 20px; left: 24px; background: #fff; color: #000; border-radius: 99px; padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 6px 20px rgb(0 0 0 / .5); max-width: 80vw; z-index: 5; animation: appear .2s; } dialog .toast { position: static; width: max-content; margin: 0 20px 16px; box-shadow: none; }
 .shade { position: fixed; inset: 0; } .menu { position: fixed; min-width: 170px; padding: 5px; border-radius: 9px; background: #2a272a; border: 1px solid rgb(255 255 255 / .14); box-shadow: 0 8px 24px #000; } .menu button { display: block; width: 100%; padding: 6px 12px; border-radius: 5px; } .menu button:hover, .menu button:focus-visible { background: rgb(255 255 255 / .12); outline: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.wrap { flex-wrap: wrap; } .main.danger-fill { background: #ff8a80; color: #000; } .form label > input[type=email], .form label > input[type=password], .form label > input[name=code] { width: 62%; }

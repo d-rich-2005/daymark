@@ -66,7 +66,7 @@ export function fromRecords(records, device) {
   for (const goal of d.goals) goal.steps = sorted(steps.get(goal.id) ?? [], `step/${goal.id}`)
   for (const kind of ordered) sorted(lists[kind](d), kind)
   for (const log of Object.values(d.life.days)) log.habits.sort()
-  if (Object.keys(look).length) d.settings.look = look
+  if (Object.keys(look).length) d.settings.look = look; else delete d.settings.look
   return c.readData(JSON.stringify(d))
 }
 
@@ -91,7 +91,9 @@ export function createSync(store, server, memory, clock = () => new Date()) {
     store.saved = () => { store.intact = true; if (server.signedIn()) { sync.note(); sync.soon() } }
   }
   /// Starts over, for a different account.
-  sync.forget = () => memory.save(null)
+  sync.forget = () => { memory.save(null); Object.assign(sync, { state: 'idle', error: null, last: null }) }
+  /// Waits for any sync still going, so it can't carry on into another account.
+  sync.rest = async () => { while (running) await running }
 
   /// Works out what changed on this device since last time.
   sync.note = () => {
@@ -139,14 +141,18 @@ export function createSync(store, server, memory, clock = () => new Date()) {
       const quiet = store.saved
       store.saved = () => {}
       // The planner is saved before the memory of it. The other way round, a crash between them would look like edits.
-      try { store.merge(data => data === store.data ? next : fromRecords(new Map([...toRecords(data), ...fresh]), data)) } finally { store.saved = quiet }
+      try {
+        store.merge(data => data === store.data ? next : fromRecords(new Map([...toRecords(data), ...fresh]), data))
+        // Remembering changes that weren't saved would make the old planner look like new edits next time.
+        if (store.unsaved) throw failure("This device is out of space, so syncing is paused.")
+      } finally { store.saved = quiet }
     }
     memory.save(m)
   }
 
   /// Sends and receives everything. Safe to call at any time.
   sync.now = () => {
-    if (!server.signedIn() || !store.canSave) return Promise.resolve()
+    if (!server.signedIn() || !store.canSave || store.unsaved) return Promise.resolve()
     if (running) { again = true; return running }
     const show = (state, error = null) => { sync.state = state; sync.error = error; sync.changed() }
     show('syncing')
@@ -165,6 +171,12 @@ export function createSync(store, server, memory, clock = () => new Date()) {
 // MARK: Supabase
 
 const failure = (message, more) => Object.assign(new Error(message), more)
+const plain = {
+  invalid_credentials: "That email and password don't match.", signup_disabled: "New accounts aren't open yet.", otp_expired: 'That code is wrong or too old. Check it, or send a new one.',
+  email_address_invalid: "That email address doesn't look right.", validation_failed: "That email address doesn't look right.", email_not_confirmed: "Your email isn't confirmed yet.",
+  over_email_send_rate_limit: 'Too many emails were sent. Wait a few minutes, then try again.', over_request_rate_limit: 'Too many tries. Wait a few minutes, then try again.',
+}
+export const shortestPassword = 8
 
 /// Uses Supabase's web addresses directly, so the app needs no extra library.
 export function createServer({ url, key }, session, fetcher = (...x) => fetch(...x)) {
@@ -176,7 +188,7 @@ export function createServer({ url, key }, session, fetcher = (...x) => fetch(..
     const text = await response.text()
     let answer = null
     try { answer = text ? JSON.parse(text) : null } catch { /* not JSON */ }
-    if (!response.ok) throw failure(answer?.msg ?? answer?.message ?? answer?.error_description ?? `The sync service answered with error ${response.status}.`, { status: response.status, code: answer?.error_code ?? answer?.code, offline: response.status >= 500 || response.status === 429 })
+    if (!response.ok) throw failure(plain[answer?.error_code] ?? answer?.msg ?? answer?.message ?? answer?.error_description ?? `The sync service answered with error ${response.status}.`, { status: response.status, code: answer?.error_code ?? answer?.code, offline: response.status >= 500 || response.status === 429 })
     return answer
   }
   const keep = a => session.save({ access: a.access_token, refresh: a.refresh_token, until: Date.now() + a.expires_in * 1000, user: a.user.id, email: a.user.email })
@@ -188,6 +200,7 @@ export function createServer({ url, key }, session, fetcher = (...x) => fetch(..
     }
   }
   const authed = async (path, options) => {
+    if (!session.load()?.refresh) throw failure('Sign in again to keep syncing.', { signedOut: true })
     if (session.load().until < Date.now() + 60000) await refresh()
     try { return await call(path, { ...options, token: session.load().access }) } catch (error) {
       if (error.status !== 401) throw error
@@ -195,16 +208,38 @@ export function createServer({ url, key }, session, fetcher = (...x) => fetch(..
       return call(path, { ...options, token: session.load().access })
     }
   }
+  const passwordSignIn = (email, password) => call('/auth/v1/token?grant_type=password', { body: { email, password } })
+  const enter = answer => { const before = session.load()?.user; keep(answer); return before !== answer.user.id }
+  // Waiting for a code is remembered, because phones often close the app while someone reads their email.
+  const wait = (type, email) => { const { access, refresh, until, ...last } = session.load() ?? {}; session.save({ ...last, waiting: type && { type, email, at: Date.now() } }) }
+  let proved = null // A code works only once, so keep what it gave in case setting the password fails.
   return {
     signedIn: () => !!session.load()?.refresh,
     account: () => session.load(),
     /// Gives back whether this is a different account from last time.
     async signIn(email, password) {
-      const before = session.load()?.user
-      try { keep(await call('/auth/v1/token?grant_type=password', { body: { email, password } })) } catch (error) {
-        throw error.code === 'invalid_credentials' ? failure("That email and password don't match.") : error
-      }
-      return before !== session.load().user
+      return enter(await passwordSignIn(email, password))
+    },
+    waiting() { const w = session.load()?.waiting; return w && Date.now() - w.at < 36e5 ? w : null },
+    stopWaiting: () => wait(null),
+    /// Starts a new account. A code arrives by email, unless that address already has one.
+    async create(email, password) { await call('/auth/v1/signup', { body: { email, password } }); wait('signup', email) },
+    async sendCode(type, email) { await (type === 'signup' ? call('/auth/v1/resend', { body: { type, email } }) : call('/auth/v1/recover', { body: { email } })); wait(type, email) },
+    /// Finishes a new account or a forgotten password, and signs in. Gives back the same as signIn.
+    async confirm(type, email, code, password) {
+      code = code.replace(/\s/g, '')
+      if (proved?.email !== email || proved.code !== code) proved = { email, code, answer: await call('/auth/v1/verify', { body: { type, email, token: code } }) }
+      // Supabase keeps the first password typed for an unconfirmed address, which may be a stranger's. Whoever has the email decides.
+      try { await call('/auth/v1/user', { method: 'PUT', token: proved.answer.access_token, body: { password } }) } catch (error) { if (error.code !== 'same_password') throw error }
+      const { answer } = proved
+      proved = null
+      return enter(answer)
+    },
+    /// Erases the account and its online planner. The planner on this device stays.
+    async deleteAccount(password) {
+      const { access_token: token } = await passwordSignIn(session.load().email, password)
+      await call('/rest/v1/rpc/delete_account', { token, body: {} })
+      session.save(null)
     },
     async signOut() {
       const { access, user, email } = session.load()

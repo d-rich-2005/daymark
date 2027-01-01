@@ -1,5 +1,5 @@
 // Keeps a copy of the app on the phone so it opens without a connection. The build fills in the version and files.
-const version = '4cdae1c9ed40', files = ["./","config.mjs","core.mjs","host.mjs","icon-180.png","icon-192.png","icon-512.png","index.html","manifest.webmanifest","phone.css","phone.mjs","screens.mjs","store.mjs","style.css","sync.mjs","ui.mjs"], pictures = 'daymark-pictures'
+const version = '9ebf58184abf', files = ["./","account.mjs","config.mjs","core.mjs","host.mjs","icon-180.png","icon-192.png","icon-512.png","index.html","manifest.webmanifest","phone.css","phone.mjs","privacy.html","screens.mjs","store.mjs","style.css","sync.mjs","ui.mjs"], pictures = 'daymark-pictures'
 const cacheName = `daymark-app-${version}`
 
 self.addEventListener('install', event => event.waitUntil((async () => {
@@ -17,6 +17,6 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     if (url.pathname.includes('/pictures/')) return await (await caches.open(pictures)).match(url.pathname) ?? new Response('', { status: 404 })
     const cache = await caches.open(cacheName)
-    return await cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true }) ?? fetch(request)
+    return await cache.match(request.mode === 'navigate' && !url.pathname.endsWith('/privacy.html') ? './' : request, { ignoreSearch: true }) ?? fetch(request)
   })())
 })

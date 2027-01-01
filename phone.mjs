@@ -1,11 +1,12 @@
 // The phone's own layout around the screens shared with the Windows app.
 import * as c from './core.mjs'
-import { createStore, date, time } from './store.mjs'
+import { createStore, date } from './store.mjs'
 import { commit, draw, flag, h, icon, listen, on } from './ui.mjs'
 import * as screens from './screens.mjs'
 import { chooseFiles, host, sendFile, session, syncMemory } from './host.mjs'
 import { createServer, createSync } from './sync.mjs'
 import { supabase } from './config.mjs'
+import { accountDialog, syncStatus } from './account.mjs'
 
 window.host = host
 const s = createStore(host)
@@ -73,29 +74,7 @@ async function restore() {
 
 // MARK: Sync
 
-const syncStatus = () => !syncing() ? server.account()?.user ? 'Signed out. Sign in to carry on.' : 'Keep your devices the same'
-  : sync.state === 'syncing' && !sync.last ? 'Syncing…' : sync.state === 'offline' ? 'Offline. Changes will sync later.' : sync.state === 'failed' ? "Couldn't sync. Tap for details." : sync.last ? `Synced at ${time(sync.last)}` : 'On'
-
-function syncDialog() {
-  let email = server.account()?.email ?? '', password = '', busy = false, error = null
-  const signIn = async () => {
-    if (busy || !email.trim() || !password) return
-    busy = true; error = null; redraw()
-    try {
-      if (await server.signIn(email.trim(), password)) sync.forget()
-      password = ''; await sync.now()
-    } catch (e) { error = e.message }
-    busy = false; redraw()
-  }
-  const leave = () => app.confirm('Stop syncing on this phone?', 'Your planner stays here, but changes stop going to and from your other devices.', 'Sign out', async () => { await server.signOut(); redraw() })
-  app.dialog(() => syncing() && !busy ? h`<div class="sheet"><div class="form" data-key="on"><b>Sync is on</b><p class="soft">${server.account().email}</p><p>${sync.error ?? syncStatus()}</p><p class="small soft">Pictures and the cards you show on Today stay separate on each device.</p></div>
-      <div class="buttons"><button class="pill danger" ${on('click', leave)}>Sign out</button><span class="grow"></span><button class="pill" ${on('click', () => { sync.now() })}>Sync now</button><button class="main" ${on('click', app.close)}>Done</button></div></div>`
-    : h`<div class="sheet"><div class="form" data-key="off"><b>Sign in to sync</b><p class="small soft">What's on this phone joins your synced planner. Your planner is then also stored online, in this Daymark's Supabase database.</p>
-      <label>Email<input type="email" name="email" autocomplete="username" autocapitalize="none" value="${email}" ${on('input', (_, e) => { email = e.value })}></label>
-      <label>Password<input type="password" name="password" autocomplete="current-password" value="${password}" ${on('input', (_, e) => { password = e.value })}></label>
-      ${error && h`<p class="danger" role="alert">${error}</p>`}</div>
-      <div class="buttons"><span class="grow"></span><button class="pill" ${on('click', app.close)}>Cancel</button><button class="main" ${flag('disabled', busy || !email.trim() || !password)} ${on('click', signIn)}>${busy ? 'Signing in…' : 'Sign in'}</button></div></div>`)
-}
+const syncDialog = () => accountDialog(app, server, sync, { here: 'this phone', privacy: () => window.open('privacy.html', '_blank', 'noopener') })
 
 // MARK: Screens
 
@@ -129,7 +108,7 @@ function more() {
   const saved = host.recall('daymark-backed-up')
   return h`<div class="panel choices">${row('cap', 'Classes', s.data.classes.length ? `${s.data.classes.length} in your schedule` : 'Plan around your classes', () => app.go('Classes'))}${row('star', `${focusYear()}`, 'Your year, and every day of it', () => app.go('Year'))}
       ${row('gear', 'Settings', 'Working hours and daily targets', () => screens.settings(app))}${row('picture', 'Colors and pictures', null, () => screens.settings(app, 'Appearance'))}</div>
-    <h3>Your planner</h3><div class="panel choices">${server && row('repeat', 'Sync', syncStatus(), syncDialog)}${row('up', 'Back up', saved ? `Last backed up ${date(c.fromKey(saved), { month: 'short', day: 'numeric' })}` : 'Save a copy somewhere safe', backUp)}${row('down', 'Bring in a planner', 'From a backup, or from your Mac or Windows PC', restore)}</div>
+    <h3>Your planner</h3><div class="panel choices">${server && row('repeat', 'Sync', syncStatus(server, sync), syncDialog)}${row('up', 'Back up', saved ? `Last backed up ${date(c.fromKey(saved), { month: 'short', day: 'numeric' })}` : 'Save a copy somewhere safe', backUp)}${row('down', 'Bring in a planner', 'From a backup, or from your Mac or Windows PC', restore)}</div>
     <p class="small soft">${syncing() ? 'Your planner is on this phone and in your synced account. Pictures are only on this phone.' : "Your planner stays on this phone and isn't sent anywhere. Clearing this browser's data erases it, so back it up now and then."}</p>
     ${!standalone() && h`<h3>Put Daymark on your home screen</h3><p class="small soft">${/iPhone|iPad/.test(navigator.userAgent) ? 'In Safari, tap the Share button, then Add to Home Screen. Do this before adding your plans: the home screen app keeps its own planner.' : "Open your browser's menu, then choose Install app or Add to Home screen."}</p>`}
     <h3>Good to know</h3><p class="small soft">Press and hold a task, habit, note or class to delete or skip it.</p>`

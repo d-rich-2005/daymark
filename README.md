@@ -27,6 +27,7 @@ Plain JavaScript modules, HTML and CSS, with no framework or dependencies.
 | `screens.mjs`, `ui.mjs`, `phone.mjs` | Screens, page updates and phone layout |
 | `host.mjs` | Saving in the browser, pictures, backup files |
 | `sync.mjs` | Splits the planner into small records and merges changes from several devices |
+| `account.mjs`, `privacy.html` | Account screens, and what is stored when you make an account |
 | `setup.sql`, `config.mjs` | The Supabase database rules, and which project to use |
 | `sw.js` | Offline copy of the app |
 
