@@ -24,6 +24,15 @@ export const host = {
   recall(name) { try { return JSON.parse(localStorage.getItem(name)) } catch { return null } },
 }
 
+const stored = name => ({
+  load() { try { return JSON.parse(localStorage.getItem(name)) } catch { return null } },
+  // If this can't be saved, the next sync works it out again.
+  save(value) { try { if (value) localStorage.setItem(name, JSON.stringify(value)); else localStorage.removeItem(name) } catch { /* see above */ } },
+})
+export const session = stored('daymark-session')
+/// One tab syncs at a time.
+export const syncMemory = { ...stored('daymark-sync'), alone: run => navigator.locks ? navigator.locks.request('daymark-sync', run) : run() }
+
 /// Hands the planner to the phone's share sheet, or downloads it where that isn't offered.
 export async function sendFile(name, text) {
   const file = new File([text], name, { type: 'application/json' })

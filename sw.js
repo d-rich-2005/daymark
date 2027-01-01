@@ -1,5 +1,5 @@
 // Keeps a copy of the app on the phone so it opens without a connection. The build fills in the version and files.
-const version = 'e8a92c8b7a30', files = ["./","core.mjs","host.mjs","icon-180.png","icon-192.png","icon-512.png","index.html","manifest.webmanifest","phone.css","phone.mjs","screens.mjs","store.mjs","style.css","ui.mjs"], pictures = 'daymark-pictures'
+const version = '4cdae1c9ed40', files = ["./","config.mjs","core.mjs","host.mjs","icon-180.png","icon-192.png","icon-512.png","index.html","manifest.webmanifest","phone.css","phone.mjs","screens.mjs","store.mjs","style.css","sync.mjs","ui.mjs"], pictures = 'daymark-pictures'
 const cacheName = `daymark-app-${version}`
 
 self.addEventListener('install', event => event.waitUntil((async () => {

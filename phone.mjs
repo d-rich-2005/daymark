@@ -1,13 +1,16 @@
 // The phone's own layout around the screens shared with the Windows app.
 import * as c from './core.mjs'
-import { createStore, date } from './store.mjs'
+import { createStore, date, time } from './store.mjs'
 import { commit, draw, flag, h, icon, listen, on } from './ui.mjs'
 import * as screens from './screens.mjs'
-import { chooseFiles, host, sendFile } from './host.mjs'
+import { chooseFiles, host, sendFile, session, syncMemory } from './host.mjs'
+import { createServer, createSync } from './sync.mjs'
+import { supabase } from './config.mjs'
 
 window.host = host
 const s = createStore(host)
 const u = { menu: null, dialog: null, skip: 0, search: '', year: null, newMinutes: 30, adding: false, reading: false, banner: null }
+const server = supabase.url ? createServer(supabase, session) : null, sync = server && createSync(s, server, syncMemory), syncing = () => !!server?.signedIn()
 let after = [], held = false
 const $ = selector => document.querySelector(selector)
 const app = {
@@ -56,7 +59,7 @@ async function restore() {
   let data
   try { data = c.readData(await file.text()) } catch { s.message = "That isn't a Daymark planner. Choose a backup, or data.json from the Mac or Windows app."; return redraw() }
   const n = data.classes.length + data.goals.length + data.life.habits.length + data.blocks.length + data.life.todos.length + data.notes.length
-  app.confirm('Replace the planner on this phone?', `The file has ${n} items. Everything on this phone now will be replaced. You can undo right after.`, 'Replace', async () => {
+  app.confirm('Replace the planner on this phone?', `The file has ${n} items. Everything on this phone ${syncing() ? 'and your other synced devices' : 'now'} will be replaced. You can undo right after.`, 'Replace', async () => {
     // Pictures aren't in the file, so forget any this phone doesn't have.
     const look = data.settings.look
     if (look?.pictureNames) { const have = await Promise.all(look.pictureNames.map(host.hasPicture)); look.pictureNames = look.pictureNames.filter((_, i) => have[i]) }
@@ -66,6 +69,32 @@ async function restore() {
     app.go('Today'); redraw()
   })
   redraw()
+}
+
+// MARK: Sync
+
+const syncStatus = () => !syncing() ? server.account()?.user ? 'Signed out. Sign in to carry on.' : 'Keep your devices the same'
+  : sync.state === 'syncing' && !sync.last ? 'Syncing…' : sync.state === 'offline' ? 'Offline. Changes will sync later.' : sync.state === 'failed' ? "Couldn't sync. Tap for details." : sync.last ? `Synced at ${time(sync.last)}` : 'On'
+
+function syncDialog() {
+  let email = server.account()?.email ?? '', password = '', busy = false, error = null
+  const signIn = async () => {
+    if (busy || !email.trim() || !password) return
+    busy = true; error = null; redraw()
+    try {
+      if (await server.signIn(email.trim(), password)) sync.forget()
+      password = ''; await sync.now()
+    } catch (e) { error = e.message }
+    busy = false; redraw()
+  }
+  const leave = () => app.confirm('Stop syncing on this phone?', 'Your planner stays here, but changes stop going to and from your other devices.', 'Sign out', async () => { await server.signOut(); redraw() })
+  app.dialog(() => syncing() && !busy ? h`<div class="sheet"><div class="form" data-key="on"><b>Sync is on</b><p class="soft">${server.account().email}</p><p>${sync.error ?? syncStatus()}</p><p class="small soft">Pictures and the cards you show on Today stay separate on each device.</p></div>
+      <div class="buttons"><button class="pill danger" ${on('click', leave)}>Sign out</button><span class="grow"></span><button class="pill" ${on('click', () => { sync.now() })}>Sync now</button><button class="main" ${on('click', app.close)}>Done</button></div></div>`
+    : h`<div class="sheet"><div class="form" data-key="off"><b>Sign in to sync</b><p class="small soft">What's on this phone joins your synced planner. Your planner is then also stored online, in this Daymark's Supabase database.</p>
+      <label>Email<input type="email" name="email" autocomplete="username" autocapitalize="none" value="${email}" ${on('input', (_, e) => { email = e.value })}></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" value="${password}" ${on('input', (_, e) => { password = e.value })}></label>
+      ${error && h`<p class="danger" role="alert">${error}</p>`}</div>
+      <div class="buttons"><span class="grow"></span><button class="pill" ${on('click', app.close)}>Cancel</button><button class="main" ${flag('disabled', busy || !email.trim() || !password)} ${on('click', signIn)}>${busy ? 'Signing in…' : 'Sign in'}</button></div></div>`)
 }
 
 // MARK: Screens
@@ -100,8 +129,8 @@ function more() {
   const saved = host.recall('daymark-backed-up')
   return h`<div class="panel choices">${row('cap', 'Classes', s.data.classes.length ? `${s.data.classes.length} in your schedule` : 'Plan around your classes', () => app.go('Classes'))}${row('star', `${focusYear()}`, 'Your year, and every day of it', () => app.go('Year'))}
       ${row('gear', 'Settings', 'Working hours and daily targets', () => screens.settings(app))}${row('picture', 'Colors and pictures', null, () => screens.settings(app, 'Appearance'))}</div>
-    <h3>Your planner</h3><div class="panel choices">${row('up', 'Back up', saved ? `Last backed up ${date(c.fromKey(saved), { month: 'short', day: 'numeric' })}` : 'Save a copy somewhere safe', backUp)}${row('down', 'Bring in a planner', 'From a backup, or from your Mac or Windows PC', restore)}</div>
-    <p class="small soft">Your planner stays on this phone and isn't sent anywhere. Clearing this browser's data erases it, so back it up now and then.</p>
+    <h3>Your planner</h3><div class="panel choices">${server && row('repeat', 'Sync', syncStatus(), syncDialog)}${row('up', 'Back up', saved ? `Last backed up ${date(c.fromKey(saved), { month: 'short', day: 'numeric' })}` : 'Save a copy somewhere safe', backUp)}${row('down', 'Bring in a planner', 'From a backup, or from your Mac or Windows PC', restore)}</div>
+    <p class="small soft">${syncing() ? 'Your planner is on this phone and in your synced account. Pictures are only on this phone.' : "Your planner stays on this phone and isn't sent anywhere. Clearing this browser's data erases it, so back it up now and then."}</p>
     ${!standalone() && h`<h3>Put Daymark on your home screen</h3><p class="small soft">${/iPhone|iPad/.test(navigator.userAgent) ? 'In Safari, tap the Share button, then Add to Home Screen. Do this before adding your plans: the home screen app keeps its own planner.' : "Open your browser's menu, then choose Install app or Add to Home screen."}</p>`}
     <h3>Good to know</h3><p class="small soft">Press and hold a task, habit, note or class to delete or skip it.</p>`
 }
@@ -170,7 +199,7 @@ dialog.addEventListener('click', event => { if (event.target === dialog && !s.me
 host.notify = (title, text) => { const mine = u.banner = { title, text }; navigator.vibrate?.(200); setTimeout(() => { if (u.banner === mine) { u.banner = null; redraw() } }, 15000) }
 host.onOutsideChange(() => { s.start(); redraw() })
 // Phones close apps without warning, so save whenever Daymark leaves the screen.
-document.addEventListener('visibilitychange', () => { if (document.hidden) { commit(); s.flush() } else { s.tick(); redraw() } })
+document.addEventListener('visibilitychange', () => { if (document.hidden) { commit(); s.flush() } else { s.tick(); redraw() }; sync?.now() })
 addEventListener('pagehide', () => { commit(); s.flush() })
 s.changed = redraw
 app.redraw = redraw
@@ -183,6 +212,12 @@ if (block && !c.isDone(block)) {
 }
 render()
 setInterval(() => { s.tick(); if (!document.hidden) redraw() }, 10000)
+if (sync) {
+  sync.changed = redraw
+  sync.start(); sync.now()
+  addEventListener('online', () => sync.now())
+  setInterval(() => { if (!document.hidden) sync.now() }, 30000)
+}
 setInterval(() => { if (s.focus && !document.hidden) { s.remind(s.now); redraw() } }, 1000)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
 navigator.storage?.persist?.().catch(() => {})

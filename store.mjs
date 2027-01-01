@@ -6,6 +6,7 @@ export function createStore(host, clock = () => new Date()) {
     data: c.newData(), now: clock(), screen: 'Today', day: clock(), pastDay: null, editingCards: false,
     focus: null, toast: null, message: null, thoughts: '', selectedGoal: null, selectedNote: null,
     changed: () => {}, canSave: true,
+    saved: () => {}, intact: false, // For sync: runs after each save, and whether an existing planner was read.
   }
   const discarded = new Set() // Pictures to delete on quitting, unless Undo brought them back.
   let typing = null, toastTimer = null, lastTick = clock()
@@ -14,7 +15,7 @@ export function createStore(host, clock = () => new Date()) {
     const { text, error } = host.load()
     if (error) { s.canSave = false; s.message = `Couldn't open your saved data, so changes won't be saved: ${error}`; return }
     if (text == null) return
-    try { s.data = c.readData(text) } catch {
+    try { s.data = c.readData(text); s.intact = true } catch {
       const kept = host.setAside()
       if (kept.error) { s.canSave = false; s.message = `Your saved data couldn't be read, and changes won't be saved: ${kept.error}` }
       else s.message = `Your saved data couldn't be read, so Daymark started fresh. The old file is kept as ${kept.name}.`
@@ -26,6 +27,7 @@ export function createStore(host, clock = () => new Date()) {
     if (!s.canSave) return
     const error = host.save(JSON.stringify(s.data, null, 2))
     if (error) s.message = `Couldn't save: ${error}`
+    else s.saved()
   }
 
   /// Every edit goes through here. Pass `undo` to offer an Undo button for a few seconds.
@@ -46,6 +48,15 @@ export function createStore(host, clock = () => new Date()) {
     const { before } = s.toast
     s.change(d => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, structuredClone(before)) })
     if (s.focus && !s.block(s.focus.id)) s.focus = null
+    s.changed()
+  }
+  /// Takes in changes from another device. They also go into what Undo would bring back, so Undo only undoes your own edit.
+  s.merge = edit => {
+    const next = edit(s.data)
+    if (s.toast) s.toast.before = edit(s.toast.before)
+    s.data = next
+    if (s.focus && !s.block(s.focus.id)) s.focus = null
+    save()
     s.changed()
   }
   /// Writes typing that hasn't been saved yet.
